@@ -244,6 +244,7 @@ function useCustomDork(operator) {
     option.value = operator;
     option.text = operator + ' (Custom)';
     dorkTypeSelect.appendChild(option);
+    renderDorkTypeOptions();
   }
   
   dorkTypeSelect.value = operator;
@@ -554,10 +555,70 @@ function clearAllData() {
 // ===== Refresh Form =====
 function refreshForm() {
   document.getElementById("dorkType").value = "";
+  document.getElementById("dorkType").dispatchEvent(new Event("change", { bubbles: true }));
   document.getElementById("keyword").value = "";
   document.getElementById("currentQuery").textContent = "No query yet";
   document.getElementById("dorkDescription").textContent = "Select a dork type to see description";
   document.getElementById("dorkType").focus();
+}
+
+function renderDorkTypeOptions() {
+  const select = document.getElementById("dorkType");
+  const menu = document.getElementById("dorkTypeMenu");
+  menu.replaceChildren();
+
+  Array.from(select.children).forEach(group => {
+    if (group.tagName === "OPTGROUP") {
+      const heading = document.createElement("div");
+      heading.className = "dork-select-group";
+      heading.textContent = group.label;
+      menu.appendChild(heading);
+      group.querySelectorAll("option").forEach(option => appendDorkTypeOption(menu, option));
+    } else if (group.tagName === "OPTION" && group.value) {
+      appendDorkTypeOption(menu, group);
+    }
+  });
+}
+
+function appendDorkTypeOption(menu, option) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "dork-select-option";
+  button.setAttribute("role", "option");
+  button.setAttribute("aria-selected", String(option.value === document.getElementById("dorkType").value));
+  button.textContent = option.textContent;
+  button.addEventListener("click", () => {
+    const select = document.getElementById("dorkType");
+    select.value = option.value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    closeDorkTypeMenu();
+    document.getElementById("dorkTypeTrigger").focus();
+  });
+  menu.appendChild(button);
+}
+
+function syncDorkTypeControl() {
+  const select = document.getElementById("dorkType");
+  const selectedOption = select.options[select.selectedIndex];
+  document.getElementById("dorkTypeLabel").textContent =
+    selectedOption && select.value ? selectedOption.textContent : "🔍 Select Dork Type";
+  renderDorkTypeOptions();
+}
+
+function openDorkTypeMenu(focusSelected) {
+  const menu = document.getElementById("dorkTypeMenu");
+  const trigger = document.getElementById("dorkTypeTrigger");
+  menu.hidden = false;
+  trigger.setAttribute("aria-expanded", "true");
+  const options = Array.from(menu.querySelectorAll(".dork-select-option"));
+  const selected = options.find(option => option.getAttribute("aria-selected") === "true");
+  (focusSelected && selected ? selected : options[0]).focus();
+}
+
+function closeDorkTypeMenu() {
+  const menu = document.getElementById("dorkTypeMenu");
+  menu.hidden = true;
+  document.getElementById("dorkTypeTrigger").setAttribute("aria-expanded", "false");
 }
 
 // ===== Initialization =====
@@ -577,13 +638,49 @@ window.onload = () => {
   
   // Display custom dorks
   displayCustomDorks();
+  renderDorkTypeOptions();
   
   // Add event listeners
-  document.getElementById("dorkType").addEventListener("change", updateDorkInfo);
+  const dorkType = document.getElementById("dorkType");
+  const dorkTypeControl = document.getElementById("dorkTypeControl");
+  const dorkTypeTrigger = document.getElementById("dorkTypeTrigger");
+
+  dorkType.addEventListener("change", () => {
+    syncDorkTypeControl();
+    updateDorkInfo();
+  });
+  dorkTypeTrigger.addEventListener("click", () => {
+    if (dorkTypeTrigger.getAttribute("aria-expanded") === "true") {
+      closeDorkTypeMenu();
+    } else {
+      openDorkTypeMenu(true);
+    }
+  });
+  dorkTypeTrigger.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openDorkTypeMenu(true);
+    }
+  });
+  document.getElementById("dorkTypeMenu").addEventListener("keydown", event => {
+    const options = Array.from(document.querySelectorAll("#dorkTypeMenu .dork-select-option"));
+    const index = options.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+      closeDorkTypeMenu();
+      dorkTypeTrigger.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      options[(index + direction + options.length) % options.length].focus();
+    }
+  });
   document.getElementById("keyword").addEventListener("input", updateDorkInfo);
   
   // Close modals when clicking outside
   window.onclick = (event) => {
+    if (!dorkTypeControl.contains(event.target)) {
+      closeDorkTypeMenu();
+    }
     const historyModal = document.getElementById("historyModal");
     const favoritesModal = document.getElementById("favoritesModal");
     const saveDorkModal = document.getElementById("saveDorkModal");

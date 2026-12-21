@@ -55,7 +55,8 @@
             <option value="yandex">🔴 Yandex</option>
           </select>
 
-          <select id="dorkType" onchange="updateDorkInfo()">
+          <div class="dork-type-control" id="dorkTypeControl">
+          <select id="dorkType" onchange="updateDorkInfo()" aria-hidden="true" tabindex="-1">
             <option value="" disabled selected>🔍 Select Dork Type</option>
 
             <optgroup label="🔍 Basic Search">
@@ -146,6 +147,12 @@
               <option value='site: -inurl:'>(Site excluding URL)</option>
             </optgroup>
           </select>
+            <button type="button" class="dork-select-trigger" id="dorkTypeTrigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="dorkTypeMenu">
+              <span id="dorkTypeLabel">🔍 Select Dork Type</span>
+              <span class="dork-select-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="dork-select-menu" id="dorkTypeMenu" role="listbox" aria-label="Dork types" hidden></div>
+          </div>
 
           <input type="text" id="keyword" placeholder='Enter search keyword...' required>
 
