@@ -72,13 +72,20 @@
             <optgroup label="📁 File & Directory">
               <option value="filetype:pdf">filetype:pdf (PDF files)</option>
               <option value="filetype:doc">filetype:doc (Word documents)</option>
+              <option value="filetype:docx">filetype:docx (Modern Word documents)</option>
               <option value="filetype:xls">filetype:xls (Excel spreadsheets)</option>
+              <option value="filetype:xlsx">filetype:xlsx (Modern Excel spreadsheets)</option>
               <option value="filetype:ppt">filetype:ppt (PowerPoint files)</option>
+              <option value="filetype:pptx">filetype:pptx (Modern PowerPoint files)</option>
               <option value="filetype:txt">filetype:txt (Text files)</option>
+              <option value="filetype:csv">filetype:csv (CSV data files)</option>
+              <option value="filetype:json">filetype:json (JSON data files)</option>
+              <option value="filetype:yaml">filetype:yaml (YAML configuration files)</option>
               <option value="filetype:sql">filetype:sql (SQL database files)</option>
               <option value="filetype:xml">filetype:xml (XML files)</option>
               <option value="filetype:conf">filetype:conf (Configuration files)</option>
               <option value="filetype:log">filetype:log (Log files)</option>
+              <option value="filetype:bak">filetype:bak (Backup files)</option>
               <option value="index of">index of (Directory listings)</option>
             </optgroup>
 
@@ -90,6 +97,30 @@
               <option value='intitle:"admin panel"'>intitle:"admin panel" (Admin panel)</option>
               <option value='inurl:"user/login"'>inurl:"user/login" (User login)</option>
               <option value='inurl:"webadmin"'>inurl:"webadmin" (Web admin)</option>
+            </optgroup>
+
+            <optgroup label="🧭 OSINT & Public Information">
+              <option value='site:linkedin.com/in'>LinkedIn public profiles</option>
+              <option value='site:github.com'>GitHub profiles and repositories</option>
+              <option value='site:company.com "@"'>Email addresses on a domain</option>
+              <option value='filetype:pdf "resume"'>Public resume documents</option>
+              <option value='intitle:"about" "contact"'>About and contact pages</option>
+              <option value='site:docs.google.com'>Public Google Documents</option>
+              <option value='site:docs.microsoft.com'>Microsoft documentation pages</option>
+              <option value='filetype:ics'>Calendar and event files</option>
+              <option value='filetype:vcard'>vCard contact files</option>
+              <option value='map:'>map: (Location search)</option>
+            </optgroup>
+
+            <optgroup label="☁️ Cloud Storage">
+              <option value='site:s3.amazonaws.com'>Amazon S3 public buckets</option>
+              <option value='site:storage.googleapis.com'>Google Cloud Storage</option>
+              <option value='site:blob.core.windows.net'>Azure Blob Storage</option>
+              <option value='site:storage.cloud.google.com'>Legacy Google Cloud Storage</option>
+              <option value='site:drive.google.com'>Google Drive public links</option>
+              <option value='site:dropbox.com/s'>Dropbox public shared links</option>
+              <option value='site:onedrive.live.com'>Microsoft OneDrive links</option>
+              <option value='site:1drv.ms'>Microsoft OneDrive short links</option>
             </optgroup>
 
             <optgroup label="🔑 Sensitive Data & Credentials">

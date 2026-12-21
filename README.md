@@ -36,6 +36,8 @@ Master the art of advanced Google searching with pre-built queries and templates
    - Basic Search (site:, inurl:, intitle:, etc.)
    - File & Directory searches
    - Login & Admin Pages
+   - OSINT & Public Information
+   - Cloud Storage
    - Sensitive Data queries
    - And more!
 3. **Enter Keywords** - Add your search terms
