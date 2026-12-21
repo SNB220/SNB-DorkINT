@@ -26,43 +26,78 @@ const dorkDescriptions = {
   '-': 'Exclude a word from results (NOT operator).'
 };
 
+function readJsonArray(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(value) ? value : [];
+  } catch (error) {
+    console.warn(`Could not read ${key} from local storage.`, error);
+    return [];
+  }
+}
+
+function writeJsonArray(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error(`Could not save ${key} to local storage.`, error);
+    alert('❌ Could not save data. Browser storage may be unavailable or full.');
+    return false;
+  }
+}
+
+function buildFullQuery() {
+  const dorkType = document.getElementById("dorkType").value.trim();
+  const keyword = document.getElementById("keyword").value.trim();
+  return dorkType ? `${dorkType}${keyword ? ` ${keyword}` : ''}` : keyword;
+}
+
 // ===== Local Storage Management =====
 function saveSearchHistory(query) {
-  let history = JSON.parse(localStorage.getItem('searchHistory')) || [];
+  let history = readJsonArray('searchHistory').filter(item => typeof item === 'string');
   if (!history.includes(query)) {
     history.unshift(query);
     if (history.length > 20) history.pop();
-    localStorage.setItem('searchHistory', JSON.stringify(history));
+    writeJsonArray('searchHistory', history);
   }
 }
 
 function getSearchHistory() {
-  return JSON.parse(localStorage.getItem('searchHistory')) || [];
+  return readJsonArray('searchHistory').filter(item => typeof item === 'string');
 }
 
 function saveFavorite(query) {
-  let favorites = JSON.parse(localStorage.getItem('favorites')) || [];
+  let favorites = readJsonArray('favorites').filter(item => typeof item === 'string');
   if (!favorites.includes(query)) {
     favorites.unshift(query);
-    localStorage.setItem('favorites', JSON.stringify(favorites));
-    alert('✅ Added to favorites!');
+    if (writeJsonArray('favorites', favorites)) {
+      alert('✅ Added to favorites!');
+    }
   } else {
     alert('⚠️ Already in favorites!');
   }
 }
 
 function getFavorites() {
-  return JSON.parse(localStorage.getItem('favorites')) || [];
+  return readJsonArray('favorites').filter(item => typeof item === 'string');
 }
 
 // ===== Custom Dorks Management =====
 function getCustomDorks() {
-  return JSON.parse(localStorage.getItem('customDorks')) || [];
+  return readJsonArray('customDorks').filter(dork =>
+    dork &&
+    typeof dork.operator === 'string' &&
+    typeof dork.description === 'string'
+  );
 }
 
 function saveCustomDorks(dorks) {
-  localStorage.setItem('customDorks', JSON.stringify(dorks));
-  displayCustomDorks();
+  if (writeJsonArray('customDorks', dorks)) {
+    displayCustomDorks();
+    return true;
+  }
+  return false;
 }
 
 function openSaveDorkModal() {
@@ -103,9 +138,10 @@ function saveCustomDork() {
     description: description
   });
   
-  saveCustomDorks(customDorks);
-  closeSaveDorkModal();
-  alert('✅ Custom dork saved successfully!');
+  if (saveCustomDorks(customDorks)) {
+    closeSaveDorkModal();
+    alert('✅ Custom dork saved successfully!');
+  }
 }
 
 function displayCustomDorks() {
@@ -115,19 +151,38 @@ function displayCustomDorks() {
   
   if (customDorks.length === 0) {
     section.style.display = "none";
+    container.replaceChildren();
     return;
   }
   
   section.style.display = "block";
-  container.innerHTML = customDorks.map((dork, index) => `
-    <div class="custom-dork-wrapper">
-      <button type="button" class="custom-dork-btn" onclick="useCustomDorkByIndex(${index})">
-        <strong>${dork.operator}</strong>
-        <small>${dork.description}</small>
-      </button>
-      <button type="button" class="custom-dork-delete" onclick="removeCustomDork(${index});" title="Remove this dork">✕</button>
-    </div>
-  `).join('');
+  container.replaceChildren();
+
+  customDorks.forEach((dork, index) => {
+    const wrapper = document.createElement("div");
+    wrapper.className = "custom-dork-wrapper";
+
+    const useButton = document.createElement("button");
+    useButton.type = "button";
+    useButton.className = "custom-dork-btn";
+    useButton.addEventListener("click", () => useCustomDorkByIndex(index));
+
+    const operator = document.createElement("strong");
+    operator.textContent = dork.operator;
+    const description = document.createElement("small");
+    description.textContent = dork.description;
+    useButton.append(operator, description);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "custom-dork-delete";
+    deleteButton.title = "Remove this dork";
+    deleteButton.textContent = "✕";
+    deleteButton.addEventListener("click", () => removeCustomDork(index));
+
+    wrapper.append(useButton, deleteButton);
+    container.appendChild(wrapper);
+  });
 }
 
 function useCustomDorkByIndex(index) {
@@ -197,7 +252,6 @@ function exportCustomDorks() {
 // ===== Import Custom Dorks =====
 function importCustomDorks(event) {
   const file = event.target.files[0];
-  
   if (!file) return;
   
   const reader = new FileReader();
@@ -212,8 +266,8 @@ function importCustomDorks(event) {
       }
       
       // Check if all items have operator and description
-      const isValid = importedDorks.every(d => 
-        d.operator && typeof d.operator === 'string' && 
+      const isValid = importedDorks.every(d =>
+        d && d.operator && typeof d.operator === 'string' &&
         d.description && typeof d.description === 'string'
       );
       
@@ -224,16 +278,20 @@ function importCustomDorks(event) {
       
       const currentDorks = getCustomDorks();
       const mergedDorks = [...currentDorks];
+      let addedCount = 0;
       
       // Add imported dorks (avoid duplicates)
       importedDorks.forEach(importedDork => {
-        if (!mergedDorks.some(d => d.operator === importedDork.operator)) {
-          mergedDorks.push(importedDork);
+        const operator = importedDork.operator.trim();
+        const description = importedDork.description.trim();
+        if (operator && description && !mergedDorks.some(d => d.operator === operator)) {
+          mergedDorks.push({ operator, description });
+          addedCount++;
         }
       });
       
       saveCustomDorks(mergedDorks);
-      alert(`✅ Import successful! Added ${importedDorks.length} dork(s).`);
+      alert(`✅ Import successful! Added ${addedCount} dork(s).`);
     } catch (error) {
       alert('❌ Error reading file: ' + error.message);
     }
@@ -251,20 +309,7 @@ function searchDork(event) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   
   const searchEngine = document.getElementById("searchEngine").value;
-  const dorkType = document.getElementById("dorkType").value;
-  const keyword = document.getElementById("keyword").value;
-  
-  // Check if keyword already contains dork operators (from templates)
-  const hasTemplateOperators = keyword.includes(':') || keyword.includes('-') || keyword.includes('OR') || keyword.includes('AND');
-  
-  // If template is used (has operators), use keyword as full query
-  // Otherwise, combine dorkType + keyword
-  let fullQuery;
-  if (hasTemplateOperators && !dorkType) {
-    fullQuery = keyword.trim();
-  } else {
-    fullQuery = `${dorkType.trim()}${keyword ? ' ' + keyword.trim() : ''}`;
-  }
+  const fullQuery = buildFullQuery();
   
   if (!fullQuery || fullQuery.trim() === '') {
     alert('⚠️ Please enter a search query!');
@@ -290,11 +335,16 @@ function searchDork(event) {
 
 // ===== Update Search Engine Selection =====
 function updateSearchEngine() {
-  localStorage.setItem('selectedEngine', document.getElementById("searchEngine").value);
+  try {
+    localStorage.setItem('selectedEngine', document.getElementById("searchEngine").value);
+  } catch (error) {
+    console.warn("Could not save the selected search engine.", error);
+  }
 }
 
 // ===== Template Usage =====
 function useTemplate(template) {
+  document.getElementById("dorkType").value = "";
   document.getElementById("keyword").value = template;
   updateDorkInfo(); // Update the query display immediately
   document.getElementById("dorkForm").scrollIntoView({ behavior: 'smooth' });
@@ -303,19 +353,7 @@ function useTemplate(template) {
 // ===== Dork Info Update =====
 function updateDorkInfo() {
   const dorkType = document.getElementById("dorkType").value;
-  const keyword = document.getElementById("keyword").value;
-  
-  // Check if keyword already contains dork operators (from templates)
-  const hasTemplateOperators = keyword.includes(':') || keyword.includes('-') || keyword.includes('OR') || keyword.includes('AND');
-  
-  // If template is used, display keyword as the query
-  let fullQuery;
-  if (hasTemplateOperators && !dorkType) {
-    fullQuery = keyword.trim();
-  } else {
-    fullQuery = `${dorkType.trim()}${keyword ? ' ' + keyword.trim() : ''}`;
-  }
-  
+  const fullQuery = buildFullQuery();
   document.getElementById("currentQuery").textContent = fullQuery || 'No query yet';
   
   // Check if dorkType is a custom dork
@@ -331,26 +369,27 @@ function updateDorkInfo() {
 
 // ===== Copy Query to Clipboard =====
 function copyQuery() {
-  const dorkType = document.getElementById("dorkType").value;
-  const keyword = document.getElementById("keyword").value;
-  
-  // Check if keyword already contains dork operators (from templates)
-  const hasTemplateOperators = keyword.includes(':') || keyword.includes('-') || keyword.includes('OR') || keyword.includes('AND');
-  
-  // If template is used, use keyword as full query
-  let fullQuery;
-  if (hasTemplateOperators && !dorkType) {
-    fullQuery = keyword.trim();
-  } else {
-    fullQuery = `${dorkType.trim()}${keyword ? ' ' + keyword.trim() : ''}`;
-  }
-  
+  const fullQuery = buildFullQuery();
   if (!fullQuery || fullQuery.trim() === '') {
     alert('⚠️ Please complete the query first!');
     return;
   }
-  
-  navigator.clipboard.writeText(fullQuery).then(() => {
+
+  const copyText = () => navigator.clipboard && navigator.clipboard.writeText
+    ? navigator.clipboard.writeText(fullQuery)
+    : new Promise((resolve, reject) => {
+        const textarea = document.createElement("textarea");
+        textarea.value = fullQuery;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        copied ? resolve() : reject(new Error("Copy command failed"));
+      });
+
+  copyText().then(() => {
     alert('✅ Query copied to clipboard!');
   }).catch(() => {
     alert('❌ Failed to copy!');
@@ -359,20 +398,7 @@ function copyQuery() {
 
 // ===== Add to Favorites =====
 function addToFavorites() {
-  const dorkType = document.getElementById("dorkType").value;
-  const keyword = document.getElementById("keyword").value;
-  
-  // Check if keyword already contains dork operators (from templates)
-  const hasTemplateOperators = keyword.includes(':') || keyword.includes('-') || keyword.includes('OR') || keyword.includes('AND');
-  
-  // If template is used, use keyword as full query
-  let fullQuery;
-  if (hasTemplateOperators && !dorkType) {
-    fullQuery = keyword.trim();
-  } else {
-    fullQuery = `${dorkType.trim()}${keyword ? ' ' + keyword.trim() : ''}`;
-  }
-  
+  const fullQuery = buildFullQuery();
   if (!fullQuery || fullQuery.trim() === '') {
     alert('⚠️ Please complete the query first!');
     return;
@@ -386,16 +412,25 @@ function openHistoryModal() {
   const modal = document.getElementById("historyModal");
   const historyList = document.getElementById("historyList");
   const history = getSearchHistory();
-  
+
+  historyList.replaceChildren();
   if (history.length === 0) {
-    historyList.innerHTML = '<div class="empty-message">No search history yet</div>';
+    const empty = document.createElement("div");
+    empty.className = "empty-message";
+    empty.textContent = "No search history yet";
+    historyList.appendChild(empty);
   } else {
-    historyList.innerHTML = history.map((item, index) => `
-      <div class="search-item">
-        <span>${item}</span>
-        <button onclick="removeHistory(${index})">Delete</button>
-      </div>
-    `).join('');
+    history.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "search-item";
+      const text = document.createElement("span");
+      text.textContent = item;
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "Delete";
+      deleteButton.addEventListener("click", () => removeHistory(index));
+      row.append(text, deleteButton);
+      historyList.appendChild(row);
+    });
   }
   
   modal.style.display = "block";
@@ -408,8 +443,9 @@ function closeHistoryModal() {
 function removeHistory(index) {
   let history = getSearchHistory();
   history.splice(index, 1);
-  localStorage.setItem('searchHistory', JSON.stringify(history));
-  openHistoryModal();
+  if (writeJsonArray('searchHistory', history)) {
+    openHistoryModal();
+  }
 }
 
 // ===== Favorites Modal =====
@@ -417,16 +453,25 @@ function openFavoritesModal() {
   const modal = document.getElementById("favoritesModal");
   const favoritesList = document.getElementById("favoritesList2");
   const favorites = getFavorites();
-  
+
+  favoritesList.replaceChildren();
   if (favorites.length === 0) {
-    favoritesList.innerHTML = '<div class="empty-message">No favorites yet</div>';
+    const empty = document.createElement("div");
+    empty.className = "empty-message";
+    empty.textContent = "No favorites yet";
+    favoritesList.appendChild(empty);
   } else {
-    favoritesList.innerHTML = favorites.map((item, index) => `
-      <div class="favorite-item">
-        <span>${item}</span>
-        <button onclick="removeFavorite(${index})">Delete</button>
-      </div>
-    `).join('');
+    favorites.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "favorite-item";
+      const text = document.createElement("span");
+      text.textContent = item;
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "Delete";
+      deleteButton.addEventListener("click", () => removeFavorite(index));
+      row.append(text, deleteButton);
+      favoritesList.appendChild(row);
+    });
   }
   
   modal.style.display = "block";
@@ -439,22 +484,27 @@ function closeFavoritesModal() {
 function removeFavorite(index) {
   let favorites = getFavorites();
   favorites.splice(index, 1);
-  localStorage.setItem('favorites', JSON.stringify(favorites));
-  openFavoritesModal();
+  if (writeJsonArray('favorites', favorites)) {
+    openFavoritesModal();
+  }
 }
 
 // ===== Dark Mode Toggle =====
 function toggleDarkMode() {
   document.body.classList.toggle('dark');
-  localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+  try {
+    localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+  } catch (error) {
+    console.warn("Could not save the theme preference.", error);
+  }
 }
 
 // ===== Clear All Data =====
 function clearAllData() {
-  if (confirm('⚠️ Are you sure? This will clear all history and favorites!')) {
-    localStorage.removeItem('searchHistory');
-    localStorage.removeItem('favorites');
-    alert('✅ All data cleared!');
+  if (confirm('⚠️ Clear search history, favorites, and custom dorks?')) {
+    ['searchHistory', 'favorites', 'customDorks'].forEach(key => localStorage.removeItem(key));
+    displayCustomDorks();
+    alert('✅ Saved search data cleared!');
     closeHistoryModal();
     closeFavoritesModal();
   }
@@ -472,13 +522,17 @@ function refreshForm() {
 // ===== Initialization =====
 window.onload = () => {
   // Load theme preference
-  if (localStorage.getItem('theme') === 'dark') {
-    document.body.classList.add('dark');
+  try {
+    if (localStorage.getItem('theme') === 'dark') {
+      document.body.classList.add('dark');
+    }
+
+    // Load previously selected search engine
+    const savedEngine = localStorage.getItem('selectedEngine') || 'google';
+    document.getElementById("searchEngine").value = savedEngine;
+  } catch (error) {
+    console.warn("Could not read local preferences.", error);
   }
-  
-  // Load previously selected search engine
-  const savedEngine = localStorage.getItem('selectedEngine') || 'google';
-  document.getElementById("searchEngine").value = savedEngine;
   
   // Display custom dorks
   displayCustomDorks();
